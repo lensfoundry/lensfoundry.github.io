@@ -24,9 +24,12 @@ quoted in a review note counts from the bottom-left corner. The "lensed light" p
 an elliptical-isophote model of the deflector (the HST repo's scripts/isophote_model.py, the
 same view as its positions GUI): a finding aid, never photometry.
 
-Download links for HST point at the Zenodo record (concept DOI 10.5281/zenodo.24052764),
-using the version-pinned URLs in the HST repo's info/zenodo_archives.csv (the step-5
-fetch manifest); JWST keeps GitHub raw links until its own record exists.
+Download links point at the Zenodo records (HST concept DOI 10.5281/zenodo.24052764; JWST
+concept DOI 10.5281/zenodo.24670473), using the version-pinned URLs in each repo's
+info/zenodo_archives.csv (the fetch manifests). The bulk products (stamp sci/noise, PSFs,
+dataset renders) link to the archive holding them; the hand-made files (masks, positions)
+keep their raw GitHub view. JWST's products are git-tracked until its untrack lands, so
+for JWST the bulk rule keys on the product file names rather than the git-tracking state.
 """
 import argparse
 import base64
@@ -182,15 +185,19 @@ def load_zenodo_files(repo):
         return {r['path']: r['archive'] for r in csv.DictReader(f)}
 
 
+# The bulk products that link to their Zenodo archive even while still git-tracked (the
+# JWST repo's untrack has not landed yet, so there the rule keys on the name, not git).
+_BULK_PRODUCT = re.compile(r'(stamp[\d.]+_(sci|noise|dataset)\.(fits|png)|psf(_err)?\.fits)$')
+
+
 def file_link(tel, path, gitset, zfiles, zarch):
-    """Where a data-file row points. A git-tracked file (every JWST file; HST masks,
-    positions, info JSONs) links to its raw GitHub view; an untracked HST product
-    (the stamp sci/noise, PSFs, dataset renders) left git in the 2026-11-27 strip, so
-    the row links to the Zenodo archive that holds it."""
-    if tel['key'] == 'hst' and path not in gitset:
-        arc = zfiles.get(path)
-        if arc and arc in zarch:
-            return dict(url=zarch[arc]['url'], where=f'Zenodo ↗')
+    """Where a data-file row points. The bulk products (stamp sci/noise, PSFs, dataset
+    renders) link to the Zenodo archive that holds them; the hand-made files (masks,
+    positions) keep a raw GitHub view. HST products left git in the 2026-11-27 strip, so
+    git state decides there; the JWST products are still tracked, so the name decides."""
+    arc = zfiles.get(path)
+    if arc and arc in zarch and (path not in gitset or _BULK_PRODUCT.search(path)):
+        return dict(url=zarch[arc]['url'], where=f'Zenodo ↗')
     return gh_link(tel, path)
 
 
@@ -291,7 +298,8 @@ HALO = [pe.Stroke(linewidth=3.2, foreground='black'), pe.Normal()]
 SET_COLOURS = ['#6ff0ff', '#ff86d8', '#a6f36a', '#ffb347']   # positions: source 1, 2, ...
 
 
-def panels(sci, noise, psf, mask, position_sets_px, theta_px, scale, centre=None, psf_full=None):
+def panels(sci, noise, psf, mask, position_sets_px, theta_px, scale, centre=None, psf_full=None,
+           refine_centre=None):
     n = sci.shape[0]
     finite = np.isfinite(sci) & np.isfinite(noise) & (noise < 1e7)
     sci = np.where(finite, sci, np.nan)
@@ -313,7 +321,8 @@ def panels(sci, noise, psf, mask, position_sets_px, theta_px, scale, centre=None
     # 2. lensed light: an elliptical-isophote model of the deflector removed (the positions
     # GUI's own view), on the S/N image, lightly smoothed; red = light the model lacks.
     snr = np.where(finite, (sci - sky) / np.where(noise > 0, noise, np.inf), 0.0)
-    res, vdiv = isophote_model.isophote_display(snr, scale, exclude=mask | ~finite, centre=centre)
+    res, vdiv = isophote_model.isophote_display(snr, scale, exclude=mask | ~finite, centre=centre,
+                                                refine_centre=refine_centre)
     def over(ax):
         if mask.any():
             shade = np.zeros(mask.shape + (4,))
@@ -496,8 +505,8 @@ def build(out, only=None):
         repo = tel['path']
         gitset = git_tracked(repo)
         files = gitset | stamps_on_disk(repo)
-        zarch = load_zenodo_archives(repo) if tel['key'] == 'hst' else {}
-        zfiles = load_zenodo_files(repo) if tel['key'] == 'hst' else {}
+        zarch = load_zenodo_archives(repo)
+        zfiles = load_zenodo_files(repo)
         samples = load(repo, 'samples/lens_samples.json')
         einstein = load(repo, 'catalogues/lens_einstein_radii.json')
         inst_j = load(repo, 'provenance/lens_instrument.json')
@@ -590,13 +599,15 @@ def build(out, only=None):
                     positions = [p for st in position_sets for p in st]
                     theta_px = (L['theta_e'] / scale) if L.get('theta_e') else None
                     # a group-centred (multi_galaxy) stamp: model and θ_E circle on the deflector
-                    dpix = isophote_model.deflector_pixel(ab(sci_rel)) if tel['key'] == 'hst' else None
+                    # (deflector_pixel returns (col, row, refine) since the 2026-11-28 GUI merge)
+                    dp = isophote_model.deflector_pixel(ab(sci_rel)) if tel['key'] == 'hst' else None
+                    dpix, drefine = (dp[:2], dp[2]) if dp else (None, None)
                     # the full PSF kernel (with wings) lives in the gitignored data/psf tree;
                     # use it when on disk, else the trimmed stamp kernel
                     full_rel = os.path.join(bdir.replace('data/stamps/', 'data/psf/', 1), 'psf_kernel.fits')
                     psf_full = fits.getdata(ab(full_rel)).astype(float) if os.path.isfile(ab(full_rel)) else None
                     sprite, thumb = panels(sci, noise, psf, mask, position_sets, theta_px, scale, dpix,
-                                           psf_full=psf_full)
+                                           psf_full=psf_full, refine_centre=drefine)
                     img_name = f"img/{L['token']}__{band}.jpg"
                     with open(os.path.join(out, img_name), 'wb') as f:
                         f.write(jpeg_bytes(Image.fromarray(sprite), 84))
@@ -645,8 +656,10 @@ def build(out, only=None):
                 """The Zenodo archive covering this (sample, filter), as (name, row), or
                 None for a telescope with no record yet. The per-filter zip is the smallest
                 archive holding it; bells (one filter) has only bells_all.zip. filt is the
-                uppercase base band ('F606W'); archive names keep the repo's case ('f606W')."""
-                for name in (f"{sample}_f{filt[1:]}.zip", f'{sample}_all.zip'):
+                uppercase base band ('F606W'); archive names keep the repo's case (HST
+                'f606W', JWST 'F444W')."""
+                for name in (f"{sample}_f{filt[1:]}.zip", f"{sample}_{filt}.zip",
+                             f'{sample}_all.zip'):
                     if name in zarch:
                         return name, zarch[name]
                 return None, None
