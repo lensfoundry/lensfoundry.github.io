@@ -21,7 +21,7 @@ always the last two path parts.
 
 Panels are drawn North up, East left (FITS column to the right, row upwards), so a (col, row)
 quoted in a review note counts from the bottom-left corner. The "lensed light" panel subtracts
-an elliptical-isophote model of the deflector (the HST repo's scripts/isophote_model.py, the
+an elliptical-isophote model of the deflector (the lensfoundry core's isophote_model, the
 same view as its positions GUI): a finding aid, never photometry.
 
 Download links point at the Zenodo records (HST concept DOI 10.5281/zenodo.24052764; JWST
@@ -56,7 +56,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CODE = os.path.dirname(HERE)
 import sys
 sys.path.insert(0, os.path.join(CODE, 'lensfoundry-hst', 'scripts'))
-import isophote_model  # noqa: E402
+from lensfoundry import isophote_model, profile  # noqa: E402
+profile.use('mast_target_names', ws_path=os.path.join(CODE, 'lensfoundry-hst'))
 PANEL = 480          # px per panel side in the sprite
 THUMB = 220          # px, lens-card thumbnail (central crop)
 
