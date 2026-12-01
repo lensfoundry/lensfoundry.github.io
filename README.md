@@ -2,7 +2,7 @@
 
 Source of the lensfoundry lens-image browser: one static page over the HST and JWST strong-lens
 reductions ([lensfoundry-hst](https://github.com/lensfoundry/lensfoundry-hst),
-[JWST_lenses_data_reduction](https://github.com/samlange04/JWST_lenses_data_reduction)).
+[lensfoundry-jwst](https://github.com/lensfoundry/lensfoundry-jwst)).
 
 ```bash
 uv run --project ../lensfoundry-hst python build.py --out _site

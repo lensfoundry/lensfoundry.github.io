@@ -66,8 +66,8 @@ TELESCOPES = [
          path=os.path.join(CODE, 'lensfoundry-hst'),
          gh='lensfoundry/lensfoundry-hst'),
     dict(key='jwst', name='James Webb Space Telescope', short='JWST',
-         path=os.path.join(CODE, 'JWST_lenses_data_reduction'),
-         gh='samlange04/JWST_lenses_data_reduction'),
+         path=os.path.join(CODE, 'lensfoundry-jwst'),
+         gh='lensfoundry/lensfoundry-jwst'),
 ]
 
 SAMPLES = {
