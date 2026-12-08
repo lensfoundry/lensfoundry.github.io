@@ -60,7 +60,6 @@ button { font: inherit; color: inherit; }
 .brand { display: flex; align-items: baseline; gap: 10px; background: none; border: 0; padding: 0; cursor: pointer; }
 .brand b { font: 600 22px/1 var(--f-display); letter-spacing: 0.01em; }
 .brand span { font-size: var(--s-1); color: var(--muted); }
-.proto { font: 500 13px/1 var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent); padding: 4px 7px; border-radius: 3px; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: var(--s-1); min-width: 0; }
 .crumbs button { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
 .crumbs button:hover { color: var(--fg); }
@@ -140,6 +139,12 @@ button.chip[aria-pressed="true"] { border-color: var(--c); box-shadow: inset 0 0
 /* lens view */
 .lens-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .lens-top h1 { font-family: var(--f-mono); font-weight: 500; letter-spacing: -0.01em; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.badge { display: inline-flex; align-items: center; gap: 8px; font-size: var(--s-1); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+.badge .cat { font-size: var(--s0); }
+.cifig { max-width: 360px; }
+.cifig a { color: var(--accent); text-underline-offset: 3px; }
+.why { margin-top: 6px; max-width: 80ch; font-size: var(--s-1); color: var(--muted); }
 .stepper { display: flex; gap: 8px; }
 .stepper button, .btn { background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 7px 11px; cursor: pointer; }
 .stepper button:hover, .btn:hover { border-color: var(--faint); }
@@ -246,7 +251,6 @@ footer .wrap { display: grid; gap: 6px; }
 <header class="top">
   <div class="wrap">
     <button class="brand" data-go="" aria-label="lensfoundry home"><b>lensfoundry</b><span>lens image browser</span></button>
-    <span class="proto">Prototype</span>
     <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
     <div class="search">
       <input id="q" type="search" placeholder="Find a lens, e.g. J0946+1006" autocomplete="off" aria-label="Find a lens">
@@ -258,7 +262,7 @@ footer .wrap { display: grid; gap: 6px; }
 <footer>
   <div class="wrap">
     <p>Data products under CC BY 4.0, code under the MIT License. Please credit the repositories and Samuel C. Lange (The Chinese University of Hong Kong), and cite the survey papers for the lenses you use.</p>
-    <p>Built from the files tracked in <a href="https://github.com/lensfoundry/lensfoundry-hst">lensfoundry-hst</a> and <a href="https://github.com/lensfoundry/lensfoundry-jwst">lensfoundry-jwst</a>. Images are shown North up, East left.</p>
+    <p>Built from the files tracked in <a href="https://github.com/lensfoundry/lensfoundry-hst">lensfoundry-hst</a> and <a href="https://github.com/lensfoundry/lensfoundry-jwst">lensfoundry-jwst</a>. Images are shown North down, East left (row 0 at the top), the convention of the repositories’ own figures and tools.</p>
   </div>
 </footer>
 <div class="lightbox" id="lightbox" hidden></div>
@@ -313,6 +317,7 @@ function go(tokenStr, push = true) {
   window.scrollTo(0, 0);
 }
 function defaultBand(L) {
+  if (L.best && L.best.band && L.bands.some(b => b.band === L.best.band)) return L.best.band;
   const order = ['f814W','F814W','f606W','F606W','f555W','f600LP','f475X','f160W','f438W','F444W','F277W','F356W','F200W','F150W','F115W'];
   for (const o of order) { const b = L.bands.find(b => b.band === o); if (b) return b.band; }
   return L.bands[0].band;
@@ -362,7 +367,7 @@ function home() {
       <div><dt>Samples</dt><dd>${CAT.samples.length}</dd></div>
       <div><dt>Telescopes</dt><dd>${CAT.telescopes.length}</dd></div>
     </dl>
-    <p class="note">Prototype. File links go to the copies in the GitHub repositories; whole samples and sample–filter sets download as Zenodo archives. Each sample page also carries the QC mosaics: every lens tiled by filter.</p>
+    <p class="note">Whole samples and sample–filter sets download as Zenodo archives. On a lens page, each file opens its page: the hand-made masks and positions on GitHub, the bulk products on the Zenodo record that archives them. Each sample page also carries the QC mosaics: every lens tiled by filter. Images are shown North down, East left, as in the repositories.</p>
   </section>${definitions()}${tels}`;
 }
 
@@ -468,10 +473,10 @@ function lensGrid(S) {
 }
 
 const COMPASS = `<svg class="compass" viewBox="0 0 38 38" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="2">
-  <path d="M30 31 V9 M30 9 l-3 4 M30 9 l3 4 M30 31 H8 M8 31 l4 -3 M8 31 l4 3" stroke="#000" stroke-width="4"/>
-  <path d="M30 31 V9 M30 9 l-3 4 M30 9 l3 4 M30 31 H8 M8 31 l4 -3 M8 31 l4 3" stroke="#fff"/></g>
+  <path d="M30 7 V28 M30 28 l-3 -4 M30 28 l3 -4 M30 7 H8 M8 7 l4 -3 M8 7 l4 3" stroke="#000" stroke-width="4"/>
+  <path d="M30 7 V28 M30 28 l-3 -4 M30 28 l3 -4 M30 7 H8 M8 7 l4 -3 M8 7 l4 3" stroke="#fff"/></g>
   <g font-family="IBM Plex Mono, monospace" font-size="9" font-weight="600" fill="#fff" stroke="#000" stroke-width="2.5" paint-order="stroke">
-  <text x="27" y="7">N</text><text x="0" y="34">E</text></g></svg>`;
+  <text x="27" y="37">N</text><text x="0" y="10">E</text></g></svg>`;
 
 function plate(B, i, big = false) {
   const pos = `${(i * 100 / (PANELS.length - 1)).toFixed(4)}% 0`;
@@ -487,7 +492,7 @@ function lensView() {
   const i = S.lenses.indexOf(L.token);
   const prev = S.lenses[i - 1], next = S.lenses[i + 1];
   const tabs = L.bands.map(b => `<button class="tab" role="tab" data-tab="${b.band}" aria-selected="${b.band === B.band}" style="--c:${b.colour}">
-    <span><b>${esc(b.label)}</b><small>${esc(b.instrument || '')}</small></span></button>`).join('');
+    <span><b>${esc(b.label)}${L.best && L.best.band === b.band && L.bands.length > 1 ? ' <span title="Best band">★</span>' : ''}</b><small>${esc(b.instrument || '')}</small></span></button>`).join('');
   const figs = PANELS.map((p, k) => `<figure>${plate(B, k)}<figcaption><b>${p[0]}.</b> ${p[1]}</figcaption></figure>`).join('');
   const psf = B.psf ? `${esc(B.psf.label)}${B.psf.n_stars ? ` · <span class="mono">${B.psf.n_stars}</span> stars` : ''}${B.psf.fwhm ? ` · FWHM <span class="mono">${B.psf.fwhm.toFixed(3)}″</span>` : ''}${B.psf.err != null ? `<br><small>Integrated uncertainty ${fmt.pct(B.psf.err)}${B.psf.err_lower_bound ? ', a lower bound' : ''}. Kernel ${B.psf_px} × ${B.psf_px} px.</small>` : ''}` : '–';
   const mask = B.mask ? `<span class="mono">${fmt.pct(B.mask.frac)}</span> of pixels excluded${B.mask.source ? `<br><small>${esc(B.mask.source)}.</small>` : ''}` : '<span class="muted">Not drawn yet</span>';
@@ -504,7 +509,7 @@ function lensView() {
       ${S.download_all && S.download_all.archive !== B.archive.name ? `<a class="btn" href="${S.download_all.url}" target="_blank" rel="noopener">Download ${esc(S.download_all.archive)} · ${esc(S.download_all.size)} ↗</a>` : ''}</p>
     </div>` : '';
   return `<section class="lens-top">
-      <div><p class="eyebrow">${esc(telBy[L.telescope].name)} · ${esc(S.title)}</p><h1>${esc(L.name)}</h1></div>
+      <div><p class="eyebrow">${esc(telBy[L.telescope].name)} · ${esc(S.title)}</p><h1>${esc(L.name)}</h1>${lensBadges(L)}</div>
       <div class="stepper">
         <button data-go="${prev || ''}" ${prev ? '' : 'disabled'} aria-label="Previous lens">← ${prev ? esc(lensBy[prev].name) : ''}</button>
         <button data-go="${next || ''}" ${next ? '' : 'disabled'} aria-label="Next lens">${next ? esc(lensBy[next].name) : ''} →</button>
@@ -516,7 +521,6 @@ function lensView() {
       <div><dt>Source redshift</dt><dd>${fmt.z(L.zs)}${L.zs != null && L.zs_src ? `<small>${cite(L.zs_src)}${L.zs_kind === 'spec' ? ' · spectroscopic' : ''}</small>` : ''}${L.zs == null && L.zs_photoz ? `<small>No spectroscopic measurement; photometric z&nbsp;=&nbsp;${L.zs_photoz.value} reported (${cite(L.zs_photoz)}), reference only.</small>` : ''}</dd></div>
       <div><dt>Einstein radius</dt><dd>${fmt.te(L.theta_e)}${L.theta_e_src ? `<small>${cite(L.theta_e_src)}</small>` : ''}</dd></div>
       ${L.sigma ? `<div><dt>Velocity dispersion</dt><dd>${L.sigma} km/s${L.sigma_src ? `<small>${cite(L.sigma_src)}</small>` : ''}</dd></div>` : ''}
-      ${L.category ? `<div><dt>Category</dt><dd>${catLabel(L.category)}<small>${L.band_mode ? esc(MODES[L.band_mode][0]) : ''}${L.category_reason ? (L.band_mode ? '. ' : '') + esc(L.category_reason.replace(/\s*\(Sam[^)]*\)/g, '')) : ''}${L.gold ? '. Etherington et al. 2022 Gold' : ''}</small></dd></div>` : ''}
     </dl>
     <div class="tabs" role="tablist" aria-label="Filter">${tabs}</div>
     <div class="panels">${figs}</div>
@@ -538,12 +542,29 @@ function lensView() {
         <dt>Image positions</dt><dd>${pos}</dd>
       </dl>
       <div class="side">
+        ${colourFig(L)}
         ${notes.length ? `<div class="review"><h3>Review notes</h3>${notes.map(n => `<p>${esc(n)}</p>`).join('')}
-          <small class="muted">Pixel positions quoted as (col, row) count from the bottom-left corner of these images.</small></div>` : ''}
+          <small class="muted">Pixel positions quoted as (col, row) count from the top-left corner of these images, as in the repositories’ GUIs.</small></div>` : ''}
         <div>${dl}<h3>Files in this band folder</h3><div class="tablewrap"><table class="files"><tbody>${files}</tbody></table></div>
-        <p class="muted" style="font-size:var(--s-1);margin-top:8px">Browse single files on GitHub (right column); the Zenodo archives above are the way to bulk-download.</p></div>
+        <p class="muted" style="font-size:var(--s-1);margin-top:8px">Each link opens a page: masks and positions on GitHub, the other products on the Zenodo record whose archive holds them. Zenodo serves whole archives only, so the downloads above are the way to get the files.</p></div>
       </div>
     </div>`;
+}
+
+function colourFig(L) {
+  const C = L.colour_index;
+  if (!C) return '';
+  const f = C.file;
+  return `<figure class="cifig"><button class="plate ci" data-ci="1" style="background-image:url('${C.img}');background-size:100% 100%;container-type:inline-size" aria-label="Colour index map">${COMPASS}<span class="bar"><i style="width:${(100 / C.size).toFixed(3)}cqw"></i>1″</span></button>
+    <figcaption><b>Colour index, ${esc(C.blue)} / ${esc(C.red)}.</b> log₁₀ of the blue-to-red flux ratio, PSF-matched, relative to the deflector’s own: <span style="color:#4a8fd0">blue</span> is bluer than the deflector (typically the lensed source), <span style="color:#d0604a">red</span> redder, the deflector white; ±0.3 dex. Grey where the red band’s S/N is below 3. A viewing aid, not photometry.${f ? ` <span class="mono">${esc(f.name)}</span> (${esc(f.size)})${f.url ? ` · <a href="${f.url}" target="_blank" rel="noopener">${esc(f.where)}</a>` : ''}.` : ''}</figcaption></figure>`;
+}
+
+function lensBadges(L) {
+  const cat = L.category ? `<span class="badge">${catLabel(L.category)}${L.band_mode ? `<span class="muted">· ${esc(MODES[L.band_mode][0])}</span>` : ''}${tagOf(L) ? `<span class="mono muted">${tagOf(L)}</span>` : ''}</span>` : '';
+  const bb = L.best ? `<span class="badge"><span class="muted">Best band</span>${L.best.band
+      ? `<span class="chip" style="--c:${L.best.colour}">${esc(L.best.label)}</span>` : ''}<span class="muted">${esc(L.best.how)}</span></span>` : '';
+  const why = [L.category_reason, L.gold ? 'Etherington et al. 2022 Gold' : ''].filter(Boolean).join('. ');
+  return cat || bb ? `<div class="badges">${cat}${bb}</div>${why ? `<p class="why">${esc(why)}</p>` : ''}` : '';
 }
 
 function render() {
@@ -567,6 +588,9 @@ document.addEventListener('click', e => {
   if (c) { const b = c.dataset.band; state.bands.has(b) ? state.bands.delete(b) : state.bands.add(b);
     c.setAttribute('aria-pressed', state.bands.has(b)); $('#grid').innerHTML = lensGrid(sampleBy[state.sample]); return; }
   const p = e.target.closest('.plate');
+  if (p && p.dataset.ci) { const L = lensBy[state.lens], box = $('#lightbox');
+    box.innerHTML = `<div><img class="full" src="${L.colour_index.img}" alt="Colour index map"><p>${esc(L.name)} · colour index ${esc(L.colour_index.blue)} / ${esc(L.colour_index.red)}. Click or press Esc to close.</p></div>`;
+    box.hidden = false; return; }
   if (p && !p.dataset.close) { openBox(+p.dataset.panel); return; }
   const mo = e.target.closest('[data-mos]');
   if (mo) { mosBox = { gi: +mo.dataset.mos, ki: 0 }; drawMosBox(); return; }

@@ -14,22 +14,26 @@ trimmed stamp kernel otherwise. Writes
 
     <out>/index.html            the page: template.html with the catalogue embedded as JSON
     <out>/img/<lens>__<band>.jpg one sprite per band: image | lensed light | masked S/N | noise | PSF
+    <out>/img/<lens>__colour_index.jpg  the lens's colour-index map, where one exists
 
 The HST stamps sit at data/stamps/<sample>/<band_mode>/<category>/<lens>/<band>/ (since
 2026-11-02), the JWST ones still at data/stamps/<sample>/<lens>/<band>/; the lens and band are
 always the last two path parts.
 
-Panels are drawn North up, East left (FITS column to the right, row upwards), so a (col, row)
-quoted in a review note counts from the bottom-left corner. The "lensed light" panel subtracts
+Panels are drawn North DOWN, East LEFT (row 0 at the top, imshow origin='upper'): the one
+display convention of the reduction repos and the core (display_look.ORIGIN), shared with
+their GUIs, QC renders and mosaics. The stamps' WCS has +row = North and +col = West, so this
+is a vertical flip of the usual sky display, not a rotation; a (col, row) quoted in a review
+note counts from the top-left corner, as in the GUIs. The "lensed light" panel subtracts
 an elliptical-isophote model of the deflector (the lensfoundry core's isophote_model, the
 same view as its positions GUI): a finding aid, never photometry.
 
 Download links point at the Zenodo records (HST concept DOI 10.5281/zenodo.24052764; JWST
 concept DOI 10.5281/zenodo.24670473), using the version-pinned URLs in each repo's
 info/zenodo_archives.csv (the fetch manifests). The bulk products (stamp sci/noise, PSFs,
-dataset renders) link to the archive holding them; the hand-made files (masks, positions)
-keep their raw GitHub view. JWST's products are git-tracked until its untrack lands, so
-for JWST the bulk rule keys on the product file names rather than the git-tracking state.
+dataset renders) open the Zenodo record holding their archive; the hand-made files (masks,
+positions) open their GitHub file page. Every row opens a page: no host serves every file
+singly. For JWST the bulk rule keys on the product file names rather than git state.
 """
 import argparse
 import base64
@@ -56,9 +60,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CODE = os.path.dirname(HERE)
 import sys
 sys.path.insert(0, os.path.join(CODE, 'lensfoundry-hst', 'scripts'))
-from lensfoundry import isophote_model, profile  # noqa: E402
+from lensfoundry import display_look, isophote_model, profile  # noqa: E402
 profile.use('mast_target_names', ws_path=os.path.join(CODE, 'lensfoundry-hst'))
 PANEL = 480          # px per panel side in the sprite
+ORIGIN = display_look.ORIGIN   # 'upper': row 0 at the top = North down, East left
 THUMB = 220          # px, lens-card thumbnail (central crop)
 
 TELESCOPES = [
@@ -171,9 +176,10 @@ def band_archive(zarch, sample, band):
 
 
 def gh_link(tel, path):
-    """A browse-the-file-on-GitHub link for one data file (genuine per-file view; the
-    big archive download is presented separately, not behind a file name)."""
-    return dict(url=f"https://github.com/{tel['gh']}/raw/main/{quote(path)}", where='GitHub ↗')
+    """A link that opens the file's page on GitHub (blob view, not a raw download): every
+    file row either opens GitHub or opens the Zenodo record's archive, never a bare
+    single-file download beside archive links."""
+    return dict(url=f"https://github.com/{tel['gh']}/blob/main/{quote(path)}", where='GitHub ↗')
 
 
 def load_zenodo_files(repo):
@@ -192,13 +198,17 @@ _BULK_PRODUCT = re.compile(r'(stamp[\d.]+_(sci|noise|dataset)\.(fits|png)|psf(_e
 
 
 def file_link(tel, path, gitset, zfiles, zarch):
-    """Where a data-file row points. The bulk products (stamp sci/noise, PSFs, dataset
-    renders) link to the Zenodo archive that holds them; the hand-made files (masks,
-    positions) keep a raw GitHub view. HST products left git in the 2026-11-27 strip, so
-    git state decides there; the JWST products are still tracked, so the name decides."""
+    """Where a data-file row points: always a page, never a bare download (no host can
+    serve every file singly -- the HST bulk products are off git, and Zenodo serves neither
+    a member of a zip nor CORS for reading one by range). The bulk products (stamp
+    sci/noise, PSFs, dataset renders) open the Zenodo record that archives them; the
+    hand-made files (masks, positions) open their page on GitHub. HST products left git in
+    the 2026-11-27 strip, so git state decides there; the JWST products are still tracked,
+    so the name decides."""
     arc = zfiles.get(path)
     if arc and arc in zarch and (path not in gitset or _BULK_PRODUCT.search(path)):
-        return dict(url=zarch[arc]['url'], where=f'Zenodo ↗')
+        record = zarch[arc]['url'].split('/files/')[0]
+        return dict(url=record, where='Zenodo ↗', archive=arc)
     return gh_link(tel, path)
 
 
@@ -281,9 +291,9 @@ def render(arr, cmap, vmin, vmax, overlay=None):
     """One square panel as an (PANEL, PANEL, 3) uint8 array. overlay(ax) draws on top."""
     fig = plt.figure(figsize=(PANEL / 100, PANEL / 100), dpi=100)
     ax = fig.add_axes([0, 0, 1, 1])
-    ax.imshow(arr, origin='lower', cmap=cmap, vmin=vmin, vmax=vmax, interpolation='nearest')
+    ax.imshow(arr, origin=ORIGIN, cmap=cmap, vmin=vmin, vmax=vmax, interpolation='nearest')
     ax.set_xlim(-0.5, arr.shape[1] - 0.5)
-    ax.set_ylim(-0.5, arr.shape[0] - 0.5)
+    ax.set_ylim(arr.shape[0] - 0.5, -0.5)          # row 0 at the top: North down
     ax.set_axis_off()
     if overlay:
         overlay(ax)
@@ -328,7 +338,8 @@ def panels(sci, noise, psf, mask, position_sets_px, theta_px, scale, centre=None
         if mask.any():
             shade = np.zeros(mask.shape + (4,))
             shade[mask] = (0.0, 0.0, 0.0, 0.58)
-            ax.imshow(shade, origin='lower', interpolation='nearest')
+            ax.imshow(shade, origin=ORIGIN, interpolation='nearest')
+            ax.set_ylim(mask.shape[0] - 0.5, -0.5)
             cs = ax.contour(mask.astype(float), levels=[0.5], colors='white', linewidths=1.1)
             for c in getattr(cs, 'collections', [cs]):
                 c.set_path_effects(HALO)
@@ -372,6 +383,23 @@ def panels(sci, noise, psf, mask, position_sets_px, theta_px, scale, centre=None
     c0 = PANEL // 4
     thumb = Image.fromarray(p1[c0:PANEL - c0, c0:PANEL - c0]).resize((THUMB, THUMB), Image.LANCZOS)
     return sprite, thumb
+
+
+def colour_panel(path):
+    """The lens's colour-index map (lensfoundry.make_colour_index: log10 blue/red over the
+    deflector's ratio, positive = bluer) as one JPEG panel, RdBu at +-0.3 dex as the GUIs
+    show it, NaN (red-band S/N < 3) mid grey, North down. Returns (jpeg bytes, info) or None."""
+    if not os.path.isfile(path):
+        return None
+    with fits.open(path) as h:
+        m = h[0].data.astype(float)
+        hdr = h[0].header
+    rgb = render(np.ma.masked_invalid(m), plt.get_cmap('RdBu').with_extremes(bad='#7a7a7a'),
+                 -0.3, 0.3)
+    scale = float(np.mean(proj_plane_pixel_scales(WCS(hdr).celestial)) * 3600)
+    return jpeg_bytes(Image.fromarray(rgb), 86), dict(
+        blue=band_label(hdr['CIBLUE']), red=band_label(hdr['CIRED']),
+        size=round(m.shape[0] * scale, 2))
 
 
 def jpeg_bytes(im, q):
@@ -452,6 +480,35 @@ def pretty_mask_source(src):
     return src
 
 
+def best_band(entry, rec, bands):
+    """The lens's primary ("best") band and how it was chosen, resolved as the reduction
+    repos' primary_band(): best_band_visual in lens_samples.json (by eye) wins, else the
+    measured best_band_arc_snr in info/provenance/lens_primary_band.json; None when neither
+    exists (no band reaches the arc-S/N floor), and the page falls back to its fixed order."""
+    rec = rec or {}
+    if entry.get('best_band_visual'):
+        band, src = entry['best_band_visual'], 'visual'
+    elif rec.get('best_band_arc_snr'):
+        band, src = rec['best_band_arc_snr'], 'arc_snr'
+    else:
+        band, src = None, None
+    if band not in bands:
+        band, src = None, None
+    score = dig(rec, 'scores', band, 'arc_snr') if band else None
+    if src == 'visual':
+        how = 'Chosen by eye'
+    elif src == 'arc_snr':
+        how = 'Highest measured arc S/N' + (f' ({score:.0f})' if score else '') + \
+              ('; confirmed by eye' if rec.get('reviewed') else '')
+    elif len(bands) == 1:
+        how = 'The only band'
+    else:
+        floor = rec.get('min_arc_snr')
+        how = ('None chosen: no band reaches arc S/N ' + (f'{floor:g}' if floor else 'the floor')
+               if rec.get('measurable') is False else 'None chosen')
+    return dict(band=band or (bands[0] if len(bands) == 1 else None), source=src, how=how)
+
+
 def empty_reason(s):
     """The positions provenance's deliberately_empty text, without the bookkeeping."""
     if not s:
@@ -515,6 +572,7 @@ def build(out, only=None):
         psf_j = load(repo, 'provenance/lens_psf.json')
         mask_j = load(repo, 'provenance/lens_masks.json')
         pos_j = load(repo, 'provenance/lens_positions.json')
+        prim_j = load(repo, 'provenance/lens_primary_band.json')
         tel_entry = dict(key=tel['key'], name=tel['name'], short=tel['short'],
                          repo=f"https://github.com/{tel['gh']}", samples=[])
         for sample, sblock in samples.items():
@@ -646,6 +704,24 @@ def build(out, only=None):
                         L['_tb'] = CARD_BAND.index(base_band(band)) if base_band(band) in CARD_BAND else 99
                     print(f"  {tel['short']:4s} {sample:13s} {lens:12s} {band:9s} {n}px", flush=True)
                 L.pop('_tb', None)
+                ci_rel = f"{os.path.dirname(bdir)}/{prefix}_colour_index.fits" if bands else None
+                ci = colour_panel(ab(ci_rel)) if ci_rel else None
+                if ci:
+                    name = f"img/{L['token']}__colour_index.jpg"
+                    with open(os.path.join(out, name), 'wb') as f:
+                        f.write(ci[0])
+                    L['colour_index'] = dict(img=name, **ci[1],
+                                             file=dict(name=os.path.basename(ci_rel),
+                                                       size=human(os.path.getsize(ab(ci_rel))),
+                                                       # a link only once it ships (git or
+                                                       # the Zenodo manifest), never a 404
+                                                       **(file_link(tel, ci_rel, gitset, zfiles, zarch)
+                                                          if ci_rel in gitset or ci_rel in zfiles
+                                                          else {})))
+                L['best'] = best_band(entry, dig(prim_j, sample, lens), bands)
+                if L['best']['band']:
+                    L['best']['label'] = band_label(L['best']['band'])
+                    L['best']['colour'] = band_colour(L['best']['band'])
                 if L['category']:
                     s_entry['categories'][L['category']] = s_entry['categories'].get(L['category'], 0) + 1
                 cat['lenses'].append(L)
