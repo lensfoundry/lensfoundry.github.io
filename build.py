@@ -112,7 +112,7 @@ PIVOT = {'F438W': 0.433, 'F475X': 0.494, 'F555W': 0.536, 'F606W': 0.589, 'F600LP
 CARD_BAND = ['F814W', 'F606W', 'F555W', 'F600LP', 'F475X', 'F160W', 'F438W',
              'F444W', 'F277W', 'F356W', 'F200W', 'F150W', 'F115W']
 
-# Preferred sample display order on the home page (Sam 2026-11-26/27): slacs and gallery
+# Preferred sample display order on the home page (decided 2026-11-26/27): slacs and gallery
 # first; dinos after sl2s, since it is a disjoint SL2S set.
 SAMPLE_ORDER = ['slacs', 'gallery', 'swells', 'bells', 'sl2s', 'dinos']
 
@@ -539,8 +539,8 @@ def notes_of(rec):
 
 def clean_reason(r):
     """A category reason for the page: no attribution, and none when it only restates the category."""
-    r = re.sub(r'\s*\((?:Sam|by eye)[^)]*\)', '', r or '').strip(' .;')
-    return None if r.lower() in ('', 'complex', 'complex (sam)') else r[0].upper() + r[1:]
+    r = re.sub(r'\s*\(by eye[^)]*\)', '', r or '').strip(' .;')
+    return None if r.lower() in ('', 'complex') else r[0].upper() + r[1:]
 
 
 def read_position_sets(path):
@@ -756,7 +756,7 @@ def build(out, only=None):
             if s_entry['lenses']:
                 cat['samples'].append(s_entry)
                 tel_entry['samples'].append(sample)
-        # Preferred display order: the flagship samples first (Sam, 2026-11-26), the rest
+        # Preferred display order: the flagship samples first (decided 2026-11-26), the rest
         # in their manifest order.
         tel_entry['samples'].sort(key=lambda s: (SAMPLE_ORDER.index(s) if s in SAMPLE_ORDER
                                                  else len(SAMPLE_ORDER)))
