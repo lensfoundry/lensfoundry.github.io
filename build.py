@@ -453,14 +453,19 @@ def pretty_psf(p, scale):
         'empirical': 'Empirical, from field stars',
         'empirical_median': 'Median of other fields’ empirical PSFs',
         'empirical_donor': 'Empirical, borrowed from a field observed the same day',
-        'inject_wfpc2_psfdb': 'Model (MAST PSF database), re-drizzled like the data',
+        'inject_wfpc2_psfdb': 'Model (fitted to observed WFPC2 stars), re-drizzled like the data',
         'inject_stdpsf': 'Model (STScI STDPSF), re-drizzled like the data',
         'inject_acs_fdpsf': 'Model (ACS focus-diverse ePSF), re-drizzled like the data',
+        'inject_uvis_focus': 'Model (WFC3/UVIS focus-resolved library), re-drizzled like the data',
+        'inject_stpsf': 'Model (STPSF), re-drizzled like the data',
         'model_stpsf': 'Model (STPSF)',
     }
     label = names.get(m) or ('Model, analytically broadened' if m.startswith('broadened') else m)
+    if p.get('wing') == 'pooled':
+        label += ', with the outer wing measured on stars'
     fwhm = p.get('fwhm_arcsec') or (p.get('fwhm_pix') * scale if p.get('fwhm_pix') else None)
-    return dict(method=m, label=label, n_stars=p.get('n_stars'),
+    # an injected model's n_stars counts the simulated stars, not observed ones
+    return dict(method=m, label=label, n_stars=None if m.startswith('inject_') else p.get('n_stars'),
                 fwhm=round(fwhm, 3) if fwhm else None,
                 err=round(p['psf_err_frac'], 4) if p.get('psf_err_frac') is not None else None,
                 err_lower_bound=bool(p.get('err_lower_bound')),
